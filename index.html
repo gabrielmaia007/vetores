@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jogo da Forca Futebol</title>
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background:#000;
+    color:#e5e7eb;
+    padding:40px 20px;
+}
+
+.container { max-width:1200px; margin:auto; }
+
+.header { text-align:center; margin-bottom:40px; }
+
+.header h1 {
+    color:#00f7ff;
+    text-shadow:0 0 8px #00f7ff;
+}
+
+.games-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(320px,1fr));
+    gap:25px;
+}
+
+.game-card {
+    background:#0a0a0a;
+    border-radius:15px;
+    border:1px solid #1f2937;
+    padding:20px;
+}
+
+.game-header {
+    text-align:center;
+    color:#00f7ff;
+    text-shadow:0 0 6px #00f7ff;
+    margin-bottom:10px;
+}
+
+.hangman-svg {
+    background:#111;
+    border-radius:10px;
+    margin-bottom:10px;
+}
+
+.word-display {
+    font-size:1.8rem;
+    letter-spacing:8px;
+    text-align:center;
+    margin:15px 0;
+}
+
+.hint { text-align:center; color:#c084fc; }
+
+.status {
+    text-align:center;
+    margin:10px 0;
+    padding:8px;
+    border-radius:6px;
+    background:#111;
+}
+
+.letters {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+}
+
+.letter-btn {
+    margin:5px;
+    width:40px;
+    height:40px;
+    border:1px solid #00f7ff;
+    color:#00f7ff;
+    background:transparent;
+    cursor:pointer;
+}
+
+.letter-btn:hover {
+    background:#00f7ff;
+    color:black;
+    box-shadow:0 0 6px #00f7ff;
+}
+
+.correct {
+    border-color:#22c55e !important;
+    color:#22c55e !important;
+}
+
+.wrong {
+    border-color:red !important;
+    color:red !important;
+}
+
+.reset-btn {
+    margin-top:10px;
+    width:100%;
+    padding:10px;
+    border:1px solid #c084fc;
+    color:#c084fc;
+    background:transparent;
+    cursor:pointer;
+}
+
+.reset-btn:hover {
+    background:#c084fc;
+    color:black;
+    box-shadow:0 0 6px #c084fc;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div class="header">
+<h1>🎮 Jogo da Forca de Futebol</h1>
+<p>Adivinhe os jogadores!</p>
+</div>
+
+<div class="games-grid">
+
+<div class="game-card" id="game1"></div>
+<div class="game-card" id="game2"></div>
+<div class="game-card" id="game3"></div>
+
+</div>
+</div>
+
+<script>
+const palavras = ["NEYMAR","MESSI","CRISTIANORONALDO"];
+const dicas = [
+"Jogador brasileiro famoso pelos dribles",
+"Craque argentino lendário",
+"O melhor jogador de Portugal"
+];
+
+let gameState = {
+1:{palavra:palavras[0],adivinhada:[],erros:0,usadas:[],ativo:true},
+2:{palavra:palavras[1],adivinhada:[],erros:0,usadas:[],ativo:true},
+3:{palavra:palavras[2],adivinhada:[],erros:0,usadas:[],ativo:true}
+};
+
+function criarCard(j){
+return `
+<div class="game-header">Jogo ${j}</div>
+
+<svg width="200" height="150" class="hangman-svg">
+
+<line x1="20" y1="140" x2="180" y2="140" stroke="#00f7ff" stroke-width="2"/>
+<line x1="100" y1="140" x2="100" y2="20" stroke="#00f7ff" stroke-width="2"/>
+<line x1="100" y1="20" x2="150" y2="20" stroke="#00f7ff" stroke-width="2"/>
+<line x1="150" y1="20" x2="150" y2="40" stroke="#00f7ff" stroke-width="2"/>
+
+<circle id="head${j}" cx="150" cy="50" r="10" stroke="white" fill="none" style="display:none"/>
+<line id="body${j}" x1="150" y1="60" x2="150" y2="100" stroke="white" style="display:none"/>
+<line id="leftArm${j}" x1="150" y1="70" x2="135" y2="85" stroke="white" style="display:none"/>
+<line id="rightArm${j}" x1="150" y1="70" x2="165" y2="85" stroke="white" style="display:none"/>
+<line id="leftLeg${j}" x1="150" y1="100" x2="135" y2="120" stroke="white" style="display:none"/>
+<line id="rightLeg${j}" x1="150" y1="100" x2="165" y2="120" stroke="white" style="display:none"/>
+
+</svg>
+
+<div class="word-display" id="wordDisplay${j}"></div>
+<div class="hint" id="hintDisplay${j}"></div>
+<div class="status" id="status${j}"></div>
+<div id="letters${j}" class="letters"></div>
+<button class="reset-btn" onclick="resetGame(${j})">Reiniciar</button>
+`;
+}
+
+function initGame(j){
+let p=gameState[j].palavra;
+gameState[j].adivinhada=Array(p.length).fill("_");
+gameState[j].erros=0;
+gameState[j].usadas=[];
+gameState[j].ativo=true;
+
+document.getElementById("game"+j).innerHTML = criarCard(j);
+
+criarBotoes(j);
+atualizar(j);
+}
+
+function criarBotoes(j){
+let div=document.getElementById("letters"+j);
+div.innerHTML="";
+"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(l=>{
+let b=document.createElement("button");
+b.innerText=l;
+b.className="letter-btn";
+b.onclick=()=>jogar(j,l,b);
+div.appendChild(b);
+});
+}
+
+function jogar(j,l,btn){
+if(!gameState[j].ativo) return;
+if(gameState[j].usadas.includes(l)) return;
+
+gameState[j].usadas.push(l);
+
+if(gameState[j].palavra.includes(l)){
+for(let i=0;i<gameState[j].palavra.length;i++){
+if(gameState[j].palavra[i]==l){
+gameState[j].adivinhada[i]=l;
+}
+}
+btn.classList.add("correct");
+}else{
+gameState[j].erros++;
+btn.classList.add("wrong");
+mostrarParte(j);
+}
+
+btn.disabled=true;
+verificar(j);
+atualizar(j);
+}
+
+function mostrarParte(j){
+let partes=["head","body","leftArm","rightArm","leftLeg","rightLeg"];
+let el=document.getElementById(partes[gameState[j].erros-1]+j);
+if(el) el.style.display="";
+}
+
+function atualizar(j){
+document.getElementById("wordDisplay"+j).innerText=
+gameState[j].adivinhada.join(" ");
+
+document.getElementById("hintDisplay"+j).innerText=
+"💡 "+dicas[j-1];
+
+let status=document.getElementById("status"+j);
+
+if(!gameState[j].ativo){
+if(gameState[j].adivinhada.join("")==gameState[j].palavra){
+status.innerText="🎉 Você venceu!";
+}else{
+status.innerText="💀 Perdeu! Era "+gameState[j].palavra;
+}
+}else{
+status.innerText="Erros: "+gameState[j].erros+"/6";
+}
+}
+
+function verificar(j){
+if(gameState[j].adivinhada.join("")==gameState[j].palavra){
+gameState[j].ativo=false;
+}
+if(gameState[j].erros>=6){
+gameState[j].ativo=false;
+}
+}
+
+function resetGame(j){
+gameState[j].palavra=palavras[j-1];
+initGame(j);
+}
+
+initGame(1);
+initGame(2);
+initGame(3);
+</script>
+
+</body>
+</html>
